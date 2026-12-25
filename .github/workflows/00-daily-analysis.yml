@@ -28,6 +28,9 @@ concurrency:
   group: stock-analysis
   cancel-in-progress: false
 
+permissions:
+  contents: write
+
 jobs:
   analyze:
     runs-on: ubuntu-latest
@@ -636,4 +639,22 @@ jobs:
           if [ -f "logs/stock_analysis_$(date +%Y%m%d).log" ]; then
             echo "📜 最近日志（最后 30 行）:"
             tail -30 logs/stock_analysis_*.log 2>/dev/null || echo "无日志"
+          fi
+
+      - name: 报告存回仓库
+        if: always()
+        run: |
+          if [ -d reports ] && [ "$(ls -A reports 2>/dev/null)" ]; then
+            DATE=$(TZ='Asia/Shanghai' date +%Y-%m-%d)
+            mkdir -p "reports-archive/$DATE"
+            cp -r reports/. "reports-archive/$DATE/"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -f reports-archive
+            if ! git diff --cached --quiet; then
+              git commit -m "stock report $DATE"
+              git push origin HEAD:main
+            fi
+          else
+            echo "无报告文件，跳过存回仓库"
           fi
